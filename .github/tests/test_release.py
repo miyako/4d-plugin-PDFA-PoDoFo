@@ -313,13 +313,16 @@ class WorkflowTests(unittest.TestCase):
             self.assertNotIn("environment", job)
 
     def test_all_build_checkouts_are_immutable(self):
-        self.assertEqual(set(self.build["jobs"]), {"version", "build-windows", "build-macos"})
-        for job in self.build["jobs"].values():
+        signing = ["sign-windows", "verify-signed-windows"]
+        self.assertEqual(set(self.build["jobs"]), {"version", "build-windows", *signing, "build-macos"})
+        for name, job in self.build["jobs"].items():
+            if name in signing:
+                continue
             checkouts = [s for s in job["steps"] if s.get("uses", "").startswith("actions/checkout@")]
             self.assertEqual(len(checkouts), 1)
             self.assertEqual(checkouts[0]["with"]["ref"], "${{ github.sha }}")
         self.assertEqual(self.build["jobs"]["build-windows"]["needs"], "version")
-        self.assertEqual(self.build["jobs"]["build-macos"]["needs"], ["version", "build-windows"])
+        self.assertEqual(self.build["jobs"]["build-macos"]["needs"], ["version", "build-windows", *signing])
         preflight = self.build["jobs"]["version"]["steps"][-1]
         self.assertIn('release.py available --sha "$SELECTED_SHA"', preflight["run"])
         self.assertEqual(preflight["env"]["SELECTED_SHA"], "${{ github.sha }}")
